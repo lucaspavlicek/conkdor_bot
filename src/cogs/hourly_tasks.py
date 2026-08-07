@@ -35,7 +35,7 @@ class HourlyTasks(commands.Cog):
                 '''
                 SELECT id FROM gather_channels WHERE end_time = ?;
                 ''',
-                (hour-1,),
+                ((hour-1) % 24,),
             ) as cursor:
                 ids = await cursor.fetchall()
 

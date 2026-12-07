@@ -56,6 +56,21 @@ def permission_problem(interaction: discord.Interaction) -> str | None:
 
     return None
 
+def has_required_permissions(channel) -> bool:
+    """Whether the bot has every permission it needs to reset this channel."""
+    return channel.permissions_for(channel.guild.me) >= REQUIRED_PERMISSIONS
+
+async def notify_channel(channel, text: str):
+    """Post text in the channel if the bot is still allowed to; otherwise just log it."""
+    perms = channel.permissions_for(channel.guild.me)
+    if not (perms.view_channel and perms.send_messages):
+        print(f"Can't send messages in channel {channel.id} to report: {text}")
+        return
+    try:
+        await channel.send(text)
+    except discord.HTTPException as exc:
+        print(f"Failed to send notice to channel {channel.id}: {exc}")
+
 async def record_reactions(bot: discord.Client, channel_id: int, limit: int = 1000):
     channel = bot.get_channel(channel_id)
     if channel is None:
@@ -119,8 +134,12 @@ async def reset_gathers(bot, channel_id) -> str | None:
     channel = bot.get_channel(channel_id)
     if channel is None:
         print(f"Channel ID {channel_id} not found in discord.")
+        return "I couldn't find this channel."
+
+    if not has_required_permissions(channel):
+        print(f"Missing permissions to reset channel {channel_id}.")
         return PERMISSION_MESSAGE
-    
+
     print(f"Resetting channel: {channel_id}")
 
     try:

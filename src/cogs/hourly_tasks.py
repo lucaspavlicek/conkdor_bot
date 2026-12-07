@@ -5,7 +5,14 @@ from zoneinfo import ZoneInfo
 
 from discord.ext import commands, tasks
 
-from .utils import db_path, reset_gathers, record_reactions
+from .utils import (
+    db_path,
+    reset_gathers,
+    record_reactions,
+    has_required_permissions,
+    notify_channel,
+    PERMISSION_MESSAGE,
+)
 
 hours = [
     datetime.time(hour=i, minute=0, second=0, tzinfo=ZoneInfo('America/New_York'))
@@ -41,9 +48,23 @@ class HourlyTasks(commands.Cog):
 
         print(f'Found {len(ids)} channels to reset for this hour.')
 
-        for channel_id in ids:
-            await record_reactions(self.bot, channel_id[0])
-            await reset_gathers(self.bot, channel_id[0])
+        for (channel_id,) in ids:
+            channel = self.bot.get_channel(channel_id)
+            if channel is None:
+                print(f"Channel ID {channel_id} not found in discord.")
+                continue
+
+            # Check before recording or purging, so a missing permission can't
+            # wipe the channel halfway through or record the same reactions twice.
+            if not has_required_permissions(channel):
+                print(f"Missing permissions to reset channel {channel_id}.")
+                await notify_channel(channel, PERMISSION_MESSAGE)
+                continue
+
+            await record_reactions(self.bot, channel_id)
+            error = await reset_gathers(self.bot, channel_id)
+            if error:
+                await notify_channel(channel, error)
 
     async def send_reminders(self, hour):
         async with aiosqlite.connect(db_path) as connection:

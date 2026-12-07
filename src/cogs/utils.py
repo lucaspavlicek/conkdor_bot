@@ -34,38 +34,27 @@ time_choices = [
     for hour in range(24)
 ]
 
-# Permissions the bot needs in a gather channel, mapped to their names in Discord's UI.
-REQUIRED_PERMISSIONS = {
-    "view_channel": "View Channel",
-    "send_messages": "Send Messages",
-    "read_message_history": "Read Message History",
-    "manage_messages": "Manage Messages",
-}
+# Permissions the bot needs in a gather channel.
+REQUIRED_PERMISSIONS = discord.Permissions(
+    view_channel=True,
+    send_messages=True,
+    read_message_history=True,
+    manage_messages=True,
+)
+PERMISSION_MESSAGE = (
+    "I seem to be missing one or more needed permissions. In the channel settings, under permissions, check that I have: **View Channel**, **Send Messages**, "
+    "**Read Message History**, and **Manage Messages**."
+)
 
 def permission_problem(interaction: discord.Interaction) -> str | None:
-    """Return a user-facing message if the bot can't run gathers in this channel, else None.
-
-    Uses interaction.app_permissions, which Discord computes for the bot in this
-    channel (including overrides), so it works even when the bot can't send messages.
-    """
-    if interaction.guild_id is None:
-        return "Gathers can only be set up in a server channel."
-
+    """Return a user-facing message if the bot can't run gathers in this channel, else None."""
     if interaction.guild is None or interaction.guild.me is None:
-        return (
-            "I'm not a member of this server, so I can't manage this channel. "
-            "Add me to the server with the invite link in my profile, then try again."
-        )
+        return "Gathers need to be set up in a server I'm a member of. Add me to this server first."
 
-    perms = interaction.app_permissions
-    missing = [label for attr, label in REQUIRED_PERMISSIONS.items() if not getattr(perms, attr)]
-    if not missing:
-        return None
+    if not interaction.app_permissions >= REQUIRED_PERMISSIONS:
+        return PERMISSION_MESSAGE
 
-    return (
-        f"I can't run gathers in <#{interaction.channel_id}> because I'm missing: **{', '.join(missing)}**.\n"
-        "Grant these to me (or my role) in Channel Settings → Permissions, then run this command again."
-    )
+    return None
 
 async def record_reactions(bot: discord.Client, channel_id: int, limit: int = 1000):
     channel = bot.get_channel(channel_id)
@@ -130,7 +119,7 @@ async def reset_gathers(bot, channel_id) -> str | None:
     channel = bot.get_channel(channel_id)
     if channel is None:
         print(f"Channel ID {channel_id} not found in discord.")
-        return "I couldn't find this channel. Make sure I have the **View Channel** permission here."
+        return PERMISSION_MESSAGE
     
     print(f"Resetting channel: {channel_id}")
 
@@ -149,10 +138,7 @@ async def reset_gathers(bot, channel_id) -> str | None:
 
     except discord.Forbidden as exc:
         print(f"Missing permissions to reset channel {channel_id}: {exc}")
-        return (
-            "The reset failed because I'm missing permissions in this channel. "
-            f"I need: **{', '.join(REQUIRED_PERMISSIONS.values())}**."
-        )
+        return PERMISSION_MESSAGE
     except Exception as exc:
         print(f"Failed to purge or send messages in channel {channel_id}: {exc}")
         return f"The reset failed: {exc}"

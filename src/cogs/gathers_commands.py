@@ -53,6 +53,11 @@ class GathersCommands(commands.Cog):
         reminder_time: str | None = None,
         reminder_message: str = ""
     ):
+        problem = permission_problem(interaction)
+        if problem:
+            await interaction.response.send_message(problem, ephemeral=True)
+            return
+
         await interaction.response.defer(ephemeral=False)
 
         # Prepare values
@@ -146,13 +151,18 @@ class GathersCommands(commands.Cog):
 
     @app_commands.command(name="manual_reset", description="Manually reset gathers in this channel right now.")
     async def manual_reset(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=False)
+        problem = permission_problem(interaction)
+        if problem:
+            await interaction.response.send_message(problem, ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True)
 
         channel_id = getattr(interaction.channel, 'id', interaction.channel_id)
 
-        await reset_gathers(self.bot, channel_id)
+        error = await reset_gathers(self.bot, channel_id)
 
-        await interaction.followup.send("Done.", ephemeral=True)
+        await interaction.followup.send(error or "Done.", ephemeral=True)
 
 
     @app_commands.command(name="remove_gathers", description="Stop resetting gathers in this channel.")

@@ -16,13 +16,21 @@ A discord bot for managing a daily gathering channel.
 
 The bot can be inviting from a mutual server using the "+ Add App" button in the bot's profile. Or you can invite it using the link below
 
-[https://discord.com/oauth2/authorize?client_id=1503624392192557127](https://discord.com/oauth2/authorize?client_id=1503624392192557127)
+[https://discord.com/oauth2/authorize?client_id=1503624392192557127&permissions=76800&scope=bot+applications.commands](https://discord.com/oauth2/authorize?client_id=1503624392192557127&permissions=76800&scope=bot+applications.commands)
 
 ## Setup
 
 **Warning: the bot will fully clear the channel where gathers are set up. You will lose all the messages in that channel. Only setup gathers in a channel dedicated to gathering, and note that it will clear the messages every day.**
 
-Navigate to the channel where you would like to setup gathers and make sure the bot has permission to view and send messages in that channel. Then, run ```/setup_gathers```. Parameters:
+Navigate to the channel where you would like to setup gathers and make sure the bot has these permissions in that channel:
+- **View Channel**
+- **Send Messages**
+- **Read Message History**
+- **Manage Messages** (needed to clear the channel on each reset)
+
+The invite link above requests these by default, but channel permission overrides can still block them. If any are missing, ```/setup_gathers``` will tell you which ones to add.
+
+Then, run ```/setup_gathers```. Parameters:
 - ```start_time```, ```end_time``` The first and last gather times. The bot will post a timestamp for each hour inbetween, including the start and end time.
 - ```message``` Message to send at the end of the gathers. It is optional.
 - ```reminder_time``` and ```reminder_message``` Can be used to send a reminder message at a custom time. Note that both fields need to be filled out for the reminder to work.

@@ -34,6 +34,39 @@ time_choices = [
     for hour in range(24)
 ]
 
+# Permissions the bot needs in a gather channel, mapped to their names in Discord's UI.
+REQUIRED_PERMISSIONS = {
+    "view_channel": "View Channel",
+    "send_messages": "Send Messages",
+    "read_message_history": "Read Message History",
+    "manage_messages": "Manage Messages",
+}
+
+def permission_problem(interaction: discord.Interaction) -> str | None:
+    """Return a user-facing message if the bot can't run gathers in this channel, else None.
+
+    Uses interaction.app_permissions, which Discord computes for the bot in this
+    channel (including overrides), so it works even when the bot can't send messages.
+    """
+    if interaction.guild_id is None:
+        return "Gathers can only be set up in a server channel."
+
+    if interaction.guild is None or interaction.guild.me is None:
+        return (
+            "I'm not a member of this server, so I can't manage this channel. "
+            "Add me to the server with the invite link in my profile, then try again."
+        )
+
+    perms = interaction.app_permissions
+    missing = [label for attr, label in REQUIRED_PERMISSIONS.items() if not getattr(perms, attr)]
+    if not missing:
+        return None
+
+    return (
+        f"I can't run gathers in <#{interaction.channel_id}> because I'm missing: **{', '.join(missing)}**.\n"
+        "Grant these to me (or my role) in Channel Settings → Permissions, then run this command again."
+    )
+
 async def record_reactions(bot: discord.Client, channel_id: int, limit: int = 1000):
     channel = bot.get_channel(channel_id)
     if channel is None:
@@ -79,7 +112,8 @@ async def record_reactions(bot: discord.Client, channel_id: int, limit: int = 10
     except Exception as e:
         print(f"Error scanning reactions in channel {channel_id}: {e}")
 
-async def reset_gathers(bot, channel_id):
+async def reset_gathers(bot, channel_id) -> str | None:
+    """Reset a gather channel. Returns None on success, or a user-facing error message."""
     async with aiosqlite.connect(db_path) as connection:
         async with connection.execute(
             '''
@@ -91,12 +125,12 @@ async def reset_gathers(bot, channel_id):
 
     if row is None:
         print(f"Channel ID {channel_id} not found in database.")
-        return
+        return "No gathers are set up for this channel. You can set them up using `/setup_gathers`."
 
     channel = bot.get_channel(channel_id)
     if channel is None:
         print(f"Channel ID {channel_id} not found in discord.")
-        return
+        return "I couldn't find this channel. Make sure I have the **View Channel** permission here."
     
     print(f"Resetting channel: {channel_id}")
 
@@ -113,10 +147,18 @@ async def reset_gathers(bot, channel_id):
         if row[5] is not None:
             await channel.send(row[5])
 
+    except discord.Forbidden as exc:
+        print(f"Missing permissions to reset channel {channel_id}: {exc}")
+        return (
+            "The reset failed because I'm missing permissions in this channel. "
+            f"I need: **{', '.join(REQUIRED_PERMISSIONS.values())}**."
+        )
     except Exception as exc:
         print(f"Failed to purge or send messages in channel {channel_id}: {exc}")
+        return f"The reset failed: {exc}"
 
     print("Gathers reset complete.")
+    return None
 
 def get_users_by_role(target: discord.Role | discord.Member | discord.User) -> list[discord.Member | discord.User]:
     if isinstance(target, discord.Role):
